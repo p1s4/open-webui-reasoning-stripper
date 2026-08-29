@@ -6,9 +6,9 @@ description: Strips LLM reasoning/thinking blocks from older messages to save co
 version: 1.0.0
 license: MIT
 
-═══════════════════════════════════════════════════════════════════════════════
+═══════════════════════════════════════════════════════════════════════
 📌 Overview
-═══════════════════════════════════════════════════════════════════════════════
+═══════════════════════════════════════════════════════════════════════
 
 This filter removes LLM "thinking" / "reasoning" blocks from conversation
 messages BEFORE they are sent to the LLM, dramatically reducing token usage
@@ -23,13 +23,13 @@ large thinking/reasoning blocks before their actual answers. These blocks:
 
 PLACEMENT: Priority 5 — before Async Context Compression (prio 15).
 This means:
-  1. Mnemosyne injects memories (inlet)
+  1. (optional) earlier inlet filters inject context
   2. ⭐ Reasoning Stripper cleans old thoughts (prio 5)  ← THIS FILTER
   3. Async Context Compression summarizes already-clean context (prio 15)
 
-═══════════════════════════════════════════════════════════════════════════════
+═══════════════════════════════════════════════════════════════════════
 🛡️ Safety Rules
-═══════════════════════════════════════════════════════════════════════════════
+═══════════════════════════════════════════════════════════════════════
 
 1. NEVER strips from the last N messages (configurable, default 4)
    → Some models need their own recent thoughts to maintain coherence
@@ -41,9 +41,9 @@ This means:
    in-flight messages sent to the LLM
 6. Only strips KNOWN reasoning patterns — no false positives
 
-═══════════════════════════════════════════════════════════════════════════════
+═══════════════════════════════════════════════════════════════════════
 🔍 Supported Reasoning Patterns
-═══════════════════════════════════════════════════════════════════════════════
+═══════════════════════════════════════════════════════════════════════
 
 1. <details type="reasoning">...</details>  — OpenWebUI + Gemini format
 2. <details type="thinking">...</details>   — Alternative OWUI format
@@ -54,9 +54,9 @@ This means:
 6. <thinking>...</thinking>                 — Some Anthropic-style models
 7. <|channel|>analysis<|message|>...<|channel|> — Interleaved thinking
 
-═══════════════════════════════════════════════════════════════════════════════
+═══════════════════════════════════════════════════════════════════════
 ⚙️ Configuration
-═══════════════════════════════════════════════════════════════════════════════
+═══════════════════════════════════════════════════════════════════════
 
 priority:               Filter priority (default: 5, before ACC prio 15)
 enabled:                Master switch (default: true)
@@ -73,9 +73,9 @@ min_messages_before_strip: Don't strip anything until chat has this many
 show_status:            Show status notification about stripping results (default: true)
 debug_mode:             Enable detailed logging (default: false)
 
-═══════════════════════════════════════════════════════════════════════════════
+═══════════════════════════════════════════════════════════════════════
 📝 Design Notes
-═══════════════════════════════════════════════════════════════════════════════
+═══════════════════════════════════════════════════════════════════════
 
 This filter is intentionally MINIMAL and STATELESS:
   • No database — nothing to persist or break
@@ -269,7 +269,6 @@ class Filter:
             content = re.sub(r'\n{3,}', '\n\n', content)
             # Remove leading/trailing whitespace from the whole content
             content = content.strip()
-
             # If we stripped everything and content is now empty, leave a minimal marker
             # so the message doesn't become an empty assistant message
             if not content:
