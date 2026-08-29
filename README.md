@@ -58,9 +58,64 @@ https://raw.githubusercontent.com/p1s4/open-webui-reasoning-stripper/main/reason
 
 **Requirements:** Open WebUI with filter support, Python stdlib + `pydantic` (already in OWUI).
 
-## Configuration (Valves)
+## Recommended stack — use it together with Async Context Compression
 
-All settings are in the filter's **Valves** (gear icon):
+This filter is designed to run **before** [Async Context Compression by Fu-Jie](https://openwebui.com/posts/async_context_compression_b1655bc8) (community filter, `async_context_compression_new`, v1.7.4). ACC compresses long conversations into a summary when they exceed a token threshold — but without stripping, it wastes budget summarizing reasoning you'll never need again.
+
+Install both:
+
+1. **Async Context Compression** — install from the community hub: https://openwebui.com/posts/async_context_compression_b1655bc8 — use it as-is.
+2. **Reasoning Stripper** — this repo (install as above).
+
+Execution order (verified in production, all filters Global):
+
+```
+Mnemosyne Memory (inlet — injects recall)      # optional, if you use memory
+  → Reasoning Stripper (prio 5)                ← this filter
+  → Time Awareness (injects current date/time) # optional
+  → Async Context Compression (prio 15)        ← community filter
+  → LLM
+  → Mnemosyne Memory (outlet — saves turn)
+```
+
+Cleaning **before** compression is key. Combined they save ~65%+ tokens in long chats (20 msgs → 7 msgs).
+
+### My settings (copy-paste)
+
+**Reasoning Stripper** — Valves (gear icon on the filter):
+
+| Valve | My value | Notes |
+|-------|----------|-------|
+| `priority` | `5` | Must stay **before** ACC at `15`. Do not change. |
+| `enabled` | `true` |  |
+| `protect_recent` | `4` | Keeps last 4 messages intact — model needs recent CoT. |
+| `strip_reasoning_details` | `true` |  |
+| `strip_think_tags` | `true` |  |
+| `strip_all_details` | `false` ⚠️ | Leave `false` if you use native tool calling — otherwise it strips `tool_calls` too. |
+| `strip_channel_analysis` | `true` |  |
+| `min_messages_before_strip` | `6` | No stripping in very short chats. |
+| `show_status` | `true` | Shows `🧹 Stripped N blocks (M chars saved)`. |
+| `debug_mode` | `false` |  |
+
+**Async Context Compression** — Valves (my production values, 2026-08-29 verified via API):
+
+| Valve | My value | Notes |
+|-------|----------|-------|
+| `priority` | `15` | Default for ACC. Keep Reasoning Stripper at `5` so it runs first. |
+| `compression_threshold_tokens` | `64000` | Triggers compression. |
+| `max_context_tokens` | `128000` | Hard limit. |
+| `keep_first` | `0` | No extra non-system messages kept besides the system prompt. |
+| `keep_last` | `6` | Last 6 messages stay verbatim. |
+| `summary_model` | `gemini-lite` | **Set this to your own LLM** — e.g. `gpt-4o-mini`, `gemini-2.0-flash`, or leave empty to use the current model. I use `gemini-lite` because it's cheap/fast for summarization. |
+| `max_summary_tokens` | `16384` |  |
+| `summary_temperature` | `0.1` |  |
+| `summary_llm_timeout_seconds` | `180` |  |
+| `compression_style` | `balanced` | `aggressive` / `balanced` / `faithful`. |
+| `summary_fail_mode` | `silent` | Logs and continues; use `raise` for debugging. |
+
+> For ACC, **set `summary_model` to whatever LLM you have available locally** — that valve is intentionally yours to choose. Everything else can be copied as-is.
+
+## Configuration reference (all Valves)
 
 | Valve | Default | Description |
 |-------|---------|-------------|
@@ -69,7 +124,7 @@ All settings are in the filter's **Valves** (gear icon):
 | `protect_recent` | `4` | Never strip from the last N messages (keeps recent chain-of-thought coherent). |
 | `strip_reasoning_details` | `true` | Strip `<details type="reasoning/thinking/thought">`. |
 | `strip_think_tags` | `true` | Strip `<think>` / `<thinking>`. |
-| `strip_all_details` | `false` ⚠️ | Strip **all** `<details>` — also removes `<details type="tool_calls">`. Only enable if you don't use native tool calling. |
+| `strip_all_details` | `false` ⚠️ | Strip **all** `<details>` — also removes `<details type="tool_calls">`. Only enable if you don't use native function calling. |
 | `strip_channel_analysis` | `true` | Strip `<|channel|>analysis` blocks. |
 | `min_messages_before_strip` | `6` | Don't strip at all until the chat has this many messages (~3 turns). |
 | `show_status` | `true` | Show a `🧹 Stripped N blocks (M chars saved)` notification. |
@@ -91,26 +146,11 @@ If stripping would leave a message empty, it inserts `[reasoning stripped]` so t
 
 Multimodal messages (text + images) are handled correctly — only the text parts are cleaned, media is untouched.
 
-## Where it sits in the pipeline
-
-Recommended order (verified in production):
-
-```
-Mnemosyne Memory (inlet — injects recall)
-  → Reasoning Stripper (prio 5 — cleans old reasoning)  ← this filter
-  → Time Awareness (injects current date/time)
-  → Async Context Compression (prio 15 — summarizes long history)
-  → LLM
-  → Mnemosyne Memory (outlet — saves the turn)
-```
-
-Cleaning **before** compression is key: the compressor doesn't waste budget summarizing reasoning you'll never need again. In long chats this saves ~65%+ tokens when combined with ACC.
-
 ## Status & maintenance
 
-> **Personal project, shared as-is.**
+> **Personal project, shared as-is. No maintenance.**
 
-This is code I wrote for my own Open WebUI setup. I'm happy to share it with anyone who finds it useful, but **I don't have time to maintain it, review pull requests, or provide support**.
+This is code I wrote for my own Open WebUI setup. I'm happy to share it with anyone who finds it useful, but **I don't have time to maintain it, review commits/PRs, verify contributions, or provide support**.
 
 - No roadmap, no SLA.
 - Issues and PRs may go unanswered.
