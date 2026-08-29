@@ -67,15 +67,15 @@ Install both:
 1. **Async Context Compression** — install from the community hub: https://openwebui.com/posts/async_context_compression_b1655bc8 — use it as-is.
 2. **Reasoning Stripper** — this repo (install as above).
 
-Execution order (verified in production, all filters Global):
+Execution order:
 
 ```
-Mnemosyne Memory (inlet — injects recall)      # optional, if you use memory
+(optional) earlier inlet filters — e.g. memory/context injection
   → Reasoning Stripper (prio 5)                ← this filter
   → Time Awareness (injects current date/time) # optional
   → Async Context Compression (prio 15)        ← community filter
   → LLM
-  → Mnemosyne Memory (outlet — saves turn)
+  → (optional) outlet filters — e.g. memory save
 ```
 
 Cleaning **before** compression is key. Combined they save ~65%+ tokens in long chats (20 msgs → 7 msgs).
@@ -164,4 +164,4 @@ If it breaks on a future Open WebUI version, the regex patterns are all at the t
 
 ---
 
-Built by [p1s4](https://github.com/p1s4) · Hermes / Open WebUI homelab · ARM1 (Oracle Cloud)
+Built by [p1s4](https://github.com/p1s4) · Hermes / Open WebUI homelab
